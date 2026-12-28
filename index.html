@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>地震救援轮腿机器人 · 战术控制台</title>
+  <style>
+    :root {
+      --bg-overlay: rgba(11, 15, 22, 0.78);
+      --panel-bg: rgba(18, 24, 34, 0.76);
+      --panel-border: rgba(245, 158, 11, 0.28);
+      --accent: #f59e0b;
+      --accent-glow: rgba(245, 158, 11, 0.35);
+      --danger: #ef4444;
+      --danger-dark: #b91c1c;
+      --safe: #10b981;
+      --info: #38bdf8;
+      --text-main: #f3f4f6;
+      --text-dim: #9ca3af;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--text-main);
+      background-color: #0b0f16;
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      position: relative;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at top right, rgba(245, 158, 11, 0.12), transparent 45%),
+        var(--bg-overlay);
+      z-index: -1;
+      pointer-events: none;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 18px;
+      background: rgba(12, 17, 25, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--panel-border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      font-size: 1.05rem;
+    }
+    .brand-badge {
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: var(--accent);
+      color: #111827;
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+
+    .conn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .input-group {
+      display: flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      padding: 4px 8px;
+      gap: 6px;
+    }
+    .input-group label {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+    .input-group input {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 0.85rem;
+      width: 145px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-sm:hover { background: rgba(245, 158, 11, 0.25); border-color: var(--accent); }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 8px var(--danger);
+    }
+    .dot.online {
+      background: var(--safe);
+      box-shadow: 0 0 8px var(--safe);
+    }
+
+    .https-banner {
+      display: none;
+      max-width: 1380px;
+      margin: 12px auto 0;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+    .https-banner.show { display: block; }
+
+    main {
+      max-width: 1380px;
+      margin: 16px auto;
+      padding: 0 16px 24px;
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+
+    .video-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: rgba(0, 0, 0, 0.65);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .video-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: none;
+    }
+    .video-placeholder {
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.88rem;
+      line-height: 1.6;
+      padding: 16px;
+    }
+
+    .target-alert {
+      display: none;
+      position: absolute;
+      top: 12px; left: 50%; transform: translateX(-50%);
+      padding: 8px 18px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.92);
+      color: #fff;
+      font-weight: 800;
+      letter-spacing: 1px;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.8);
+      animation: pulse 1s infinite;
+    }
+    .target-alert.show { display: block; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: translateX(-50%) scale(1); }
+      50% { opacity: 0.78; transform: translateX(-50%) scale(1.04); }
+    }
+
+    .stream-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .stream-bar input {
+      flex: 1;
+      min-width: 200px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(0, 0, 0, 0.35);
+      color: #fff;
+      font-size: 0.85rem;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .tele-item {
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .tele-label { font-size: 0.72rem; color: var(--text-dim); }
+    .tele-val { font-size: 1rem; font-weight: 700; margin-top: 4px; color: #fff; }
+
+    .log-box {
+      height: 110px;
+      overflow-y: auto;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: Consolas, monospace;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    .btn-estop {
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      border: 2px solid #fca5a5;
+      background: linear-gradient(135deg, var(--danger), var(--danger-dark));
+      color: #fff;
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 2px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(239, 68, 68, 0.4);
+      transition: transform 0.08s, filter 0.15s;
+    }
+    .btn-estop:active { transform: scale(0.97); filter: brightness(1.15); }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn-mode {
+      padding: 13px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-main);
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-mode.active-leg {
+      background: rgba(245, 158, 11, 0.28);
+      border-color: var(--accent);
+      color: #fde68a;
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+    .btn-mode.active-wheel {
+      background: rgba(16, 185, 129, 0.28);
+      border-color: var(--safe);
+      color: #a7f3d0;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 10px;
+    }
+    .btn-stand {
+      padding: 13px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    .btn-stand:active { transform: scale(0.97); background: rgba(245, 158, 11, 0.35); }
+
+    .btn-search {
+      padding: 13px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.14);
+      color: #bae6fd;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .btn-search.active {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      border-color: #7dd3fc;
+      color: #fff;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
+    }
+
+    .pad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      touch-action: none;
+    }
+    .ctrl-btn {
+      height: 68px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      touch-action: none;
+      transition: background 0.1s, transform 0.08s;
+    }
+    .ctrl-btn span.sub {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      font-weight: 500;
+    }
+    .ctrl-btn.pressed {
+      background: var(--accent);
+      color: #111827;
+      border-color: #fde68a;
+    }
+    .ctrl-btn.pressed span.sub { color: #1f2937; }
+    .ctrl-btn.stop-center {
+      background: rgba(239, 68, 68, 0.22);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+    }
+    .ctrl-btn.stop-center:active {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .speed-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+    .speed-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-badge">RESCUE-01</span>
+    <span>地震救援轮腿机器人控制台</span>
+  </div>
+
+  <div class="conn-bar">
+    <div class="input-group">
+      <label for="espIp">主控 IP</label>
+      <input id="espIp" type="text" placeholder="如 192.168.1.105" />
+    </div>
+    <button class="btn-sm" onclick="saveAndPing()">连接</button>
+
+    <label class="btn-sm" for="bgFile">更换背景</label>
+    <input id="bgFile" type="file" accept="image/*" style="display:none" />
+    <button class="btn-sm" onclick="resetBg()">默认背景</button>
+
+    <div class="status-pill">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">未连接</span>
+    </div>
+  </div>
+</header>
+
+<div id="httpsBanner" class="https-banner">
+  提示：当前页面通过 <strong>HTTPS</strong>（如 GitHub Pages）打开，手机/电脑浏览器默认会拦截向局域网 <code>http://192.168.x.x</code> 发送控制指令。如果点击连接失败，请在电脑端使用局域网 <code>http://</code> 启动，或将此网页内嵌至 ESP32 通过 <code>http://ESP32_IP</code> 直连。
+</div>
+
+<main>
+  <!-- 左侧：视觉画面 + 遥测 + 日志 -->
+  <section class="card">
+    <div class="card-title">
+      <span>现场视觉图传 / YOLO 搜救画面</span>
+      <span id="latencyBadge" style="font-size:0.78rem;color:var(--text-dim);">延迟: -- ms</span>
+    </div>
+
+    <div class="video-box">
+      <div id="targetAlert" class="target-alert">发现生命目标 · TARGET LOCKED</div>
+      <img id="videoStream" alt="Live Stream" />
+      <div id="videoPlaceholder" class="video-placeholder">
+        请输入 XIAO ESP32 视频流地址（如 <code>http://IP:81/stream</code>）<br/>
+        或 PC 端 YOLO 识别流地址（如 <code>http://127.0.0.1:5000/video_feed</code>）并点击加载
+      </div>
+    </div>
+
+    <div class="stream-bar">
+      <input id="streamUrl" type="text" placeholder="http://192.168.x.x:81/stream 或 http://127.0.0.1:5000/video_feed" />
+      <button class="btn-sm" onclick="loadStream()">加载画面</button>
+      <button class="btn-sm" onclick="stopStream()">断开画面</button>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="tele-item">
+        <div class="tele-label">当前底盘形态</div>
+        <div id="teleChassis" class="tele-val">足式越障</div>
+      </div>
+      <div class="tele-item">
+        <div class="tele-label">视觉自主搜救</div>
+        <div id="teleSearch" class="tele-val">已关闭</div>
+      </div>
+      <div class="tele-item">
+        <div class="tele-label">最近执行指令</div>
+        <div id="teleCmd" class="tele-val">stand</div>
+      </div>
+    </div>
+
+    <div id="logBox" class="log-box"></div>
+  </section>
+
+  <!-- 右侧：急停 + 形态 + 搜救 + 操控盘 -->
+  <section class="card">
+    <div class="card-title">
+      <span>运动与形态控制（WASD / QE / 空格急停）</span>
+      <button id="btnHoldMode" class="btn-sm" onclick="toggleHoldMode()">按键：点按持续</button>
+    </div>
+
+    <button class="btn-estop" onclick="triggerEstop()">
+      紧急停止 · EMERGENCY STOP (Space)
+    </button>
+
+    <div class="mode-row">
+      <button id="btnLeg" class="btn-mode active-leg" onclick="setChassis('leg')">
+        足式越障模式 (LEG)
+      </button>
+      <button id="btnWheel" class="btn-mode" onclick="setChassis('wheel')">
+        轮式疾行模式 (WHEEL)
+      </button>
+    </div>
+
+    <div class="action-row">
+      <button class="btn-stand" onclick="sendCmd('stand')">
+        站立复位 (STAND)
+      </button>
+      <button id="btnSearch" class="btn-search" onclick="toggleSearch()">
+        开启视觉自主搜救 (YOLO)
+      </button>
+    </div>
+
+    <div class="pad-grid">
+      <button class="ctrl-btn hold-btn" data-cmd="ccw">
+        左旋 (CCW)<span class="sub">Q</span>
+      </button>
+      <button class="ctrl-btn hold-btn" data-cmd="fwd">
+        前进<span class="sub">W</span>
+      </button>
+      <button class="ctrl-btn hold-btn" data-cmd="cw">
+        右旋 (CW)<span class="sub">E</span>
+      </button>
+
+      <button class="ctrl-btn hold-btn" data-cmd="left">
+        左移 / 左转<span class="sub">A</span>
+      </button>
+      <button class="ctrl-btn stop-center" onclick="sendCmd('stop')">
+        停<span class="sub">STOP</span>
+      </button>
+      <button class="ctrl-btn hold-btn" data-cmd="right">
+        右移 / 右转<span class="sub">D</span>
+      </button>
+
+      <div></div>
+      <button class="ctrl-btn hold-btn" data-cmd="bwd">
+        后退<span class="sub">S</span>
+      </button>
+      <div></div>
+    </div>
+
+    <div class="speed-row">
+      <span style="font-size:0.84rem;color:var(--text-dim);white-space:nowrap;">轮式速度</span>
+      <input id="speedSlider" type="range" min="60" max="255" value="110" />
+      <span id="speedVal" style="font-weight:700;width:36px;text-align:right;">110</span>
+    </div>
+  </section>
+</main>
+
+<script>
+  let espBase = "";
+  let searchActive = false;
+  let holdToMove = false;
+  let activeHoldCmd = null;
+  let statusBusy = false;
+  const keyPressed = new Set();
+
+  const els = {
+    espIp: document.getElementById("espIp"),
+    streamUrl: document.getElementById("streamUrl"),
+    videoStream: document.getElementById("videoStream"),
+    videoPlaceholder: document.getElementById("videoPlaceholder"),
+    targetAlert: document.getElementById("targetAlert"),
+    statusDot: document.getElementById("statusDot"),
+    statusText: document.getElementById("statusText"),
+    latencyBadge: document.getElementById("latencyBadge"),
+    teleChassis: document.getElementById("teleChassis"),
+    teleSearch: document.getElementById("teleSearch"),
+    teleCmd: document.getElementById("teleCmd"),
+    btnLeg: document.getElementById("btnLeg"),
+    btnWheel: document.getElementById("btnWheel"),
+    btnSearch: document.getElementById("btnSearch"),
+    btnHoldMode: document.getElementById("btnHoldMode"),
+    httpsBanner: document.getElementById("httpsBanner"),
+    speedSlider: document.getElementById("speedSlider"),
+    speedVal: document.getElementById("speedVal"),
+    logBox: document.getElementById("logBox"),
+    bgFile: document.getElementById("bgFile")
+  };
+
+  function log(msg) {
+    const t = new Date().toLocaleTimeString();
+    els.logBox.innerHTML = `[${t}] ${msg}<br>` + els.logBox.innerHTML;
+  }
+
+  function formatBase(ip) {
+    ip = ip.trim().replace(/\/+$/, "");
+    if (!ip) return "";
+    return ip.startsWith("http") ? ip : `http://${ip}`;
+  }
+
+  async function apiGet(path, silent = false) {
+    if (!espBase) {
+      if (!silent) log("请先填写主控 ESP32 IP 并点击连接");
+      return null;
+    }
+    if (silent && statusBusy) return null;
+    if (silent) statusBusy = true;
+
+    const t0 = performance.now();
+    try {
+      const res = await fetch(`${espBase}${path}`, { mode: "cors", cache: "no-store" });
+      const data = await res.json();
+      const ms = Math.round(performance.now() - t0);
+      els.latencyBadge.textContent = `延迟: ${ms} ms`;
+      setOnline(true);
+      syncUI(data);
+      if (!silent) log(`GET ${path} -> OK (${ms}ms)`);
+      return data;
+    } catch (e) {
+      setOnline(false);
+      if (!silent) {
+        if (location.protocol === "https:" && espBase.startsWith("http://")) {
+          log(`请求被浏览器拦截：HTTPS 网页无法直接访问局域网 HTTP (${espBase})`);
+        } else {
+          log(`请求失败 ${path}: 无法连接主控`);
+        }
+      }
+      return null;
+    } finally {
+      if (silent) statusBusy = false;
+    }
+  }
+
+  function setOnline(ok) {
+    els.statusDot.classList.toggle("online", ok);
+    els.statusText.textContent = ok ? "主控在线" : "未连接";
+  }
+
+  function syncUI(data) {
+    if (!data || !data.ok) return;
+    const isWheel = data.chassis === "wheel";
+    els.teleChassis.textContent = isWheel ? "轮式疾行" : "足式越障";
+    els.btnWheel.classList.toggle("active-wheel", isWheel);
+    els.btnLeg.classList.toggle("active-leg", !isWheel);
+
+    searchActive = !!data.search;
+    els.teleSearch.textContent = searchActive ? "运行中 (YOLO)" : "已关闭";
+    els.btnSearch.classList.toggle("active", searchActive);
+    els.btnSearch.textContent = searchActive ? "关闭视觉自主搜救 (运行中)" : "开启视觉自主搜救 (YOLO)";
+
+    els.targetAlert.classList.toggle("show", !!data.targetFound);
+    els.teleCmd.textContent = data.lastCmd || "--";
+    if (typeof data.speed === "number" && document.activeElement !== els.speedSlider) {
+      els.speedSlider.value = data.speed;
+      els.speedVal.textContent = data.speed;
+    }
+  }
+
+  function saveAndPing() {
+    const raw = els.espIp.value.trim();
+    localStorage.setItem("rescue_esp_ip", raw);
+    espBase = formatBase(raw);
+    log(`尝试连接主控: ${espBase}`);
+    apiGet("/status");
+  }
+
+  function clearPadHighlight() {
+    document.querySelectorAll(".hold-btn").forEach(b => b.classList.remove("pressed"));
+  }
+
+  function toggleHoldMode() {
+    holdToMove = !holdToMove;
+    activeHoldCmd = null;
+    clearPadHighlight();
+    els.btnHoldMode.textContent = holdToMove ? "按键：长按松手停" : "按键：点按持续";
+    log(`已切换操控模式：${holdToMove ? "长按松手停" : "点按持续运动"}`);
+  }
+
+  function sendCmd(c) {
+    if (c === "stop" || c === "stand") clearPadHighlight();
+    apiGet(`/cmd?c=${c}`);
+  }
+
+  function triggerEstop() {
+    activeHoldCmd = null;
+    clearPadHighlight();
+    apiGet("/cmd?c=estop");
+  }
+
+  function setChassis(mode) {
+    clearPadHighlight();
+    apiGet(`/chassis?mode=${mode}`);
+  }
+
+  function toggleSearch() {
+    apiGet(`/search?state=${searchActive ? "off" : "on"}`);
+  }
+
+  document.querySelectorAll(".hold-btn").forEach(btn => {
+    const cmd = btn.dataset.cmd;
+
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      clearPadHighlight();
+      btn.classList.add("pressed");
+      activeHoldCmd = cmd;
+      if (holdToMove && btn.setPointerCapture) {
+        try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      sendCmd(cmd);
+    });
+
+    const release = (e) => {
+      if (!holdToMove) return;
+      e.preventDefault();
+      if (activeHoldCmd !== cmd) return;
+      activeHoldCmd = null;
+      btn.classList.remove("pressed");
+      sendCmd("stop");
+    };
+
+    btn.addEventListener("pointerup", release);
+    btn.addEventListener("pointercancel", release);
+  });
+
+  const keyMap = { w: "fwd", s: "bwd", a: "left", d: "right", q: "ccw", e: "cw" };
+  window.addEventListener("keydown", (e) => {
+    if (document.activeElement.tagName === "INPUT") return;
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === " ") { e.preventDefault(); triggerEstop(); return; }
+    if (keyMap[k] && !keyPressed.has(k)) {
+      keyPressed.add(k);
+      clearPadHighlight();
+      const btn = document.querySelector(`.hold-btn[data-cmd="${keyMap[k]}"]`);
+      if (btn) btn.classList.add("pressed");
+      sendCmd(keyMap[k]);
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    if (keyMap[k] && keyPressed.has(k)) {
+      keyPressed.delete(k);
+      const btn = document.querySelector(`.hold-btn[data-cmd="${keyMap[k]}"]`);
+      if (btn) btn.classList.remove("pressed");
+      if (keyPressed.size === 0) sendCmd("stop");
+    }
+  });
+
+  els.speedSlider.addEventListener("input", () => {
+    els.speedVal.textContent = els.speedSlider.value;
+  });
+  els.speedSlider.addEventListener("change", () => {
+    apiGet(`/speed?val=${els.speedSlider.value}`);
+  });
+
+  function loadStream() {
+    const url = els.streamUrl.value.trim();
+    if (!url) return;
+    localStorage.setItem("rescue_stream_url", url);
+    els.videoStream.src = url;
+    els.videoStream.style.display = "block";
+    els.videoPlaceholder.style.display = "none";
+    log(`已加载视频流: ${url}`);
+  }
+  function stopStream() {
+    els.videoStream.src = "";
+    els.videoStream.style.display = "none";
+    els.videoPlaceholder.style.display = "block";
+    log("已断开视频流");
+  }
+
+  els.bgFile.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      document.body.style.backgroundImage = `url('${reader.result}')`;
+      try { localStorage.setItem("rescue_custom_bg", reader.result); } catch (_) {}
+      log(`已应用自定义背景: ${file.name}`);
+    };
+    reader.readAsDataURL(file);
+  });
+  function resetBg() {
+    document.body.style.backgroundImage = "";
+    localStorage.removeItem("rescue_custom_bg");
+    log("已恢复默认背景");
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    if (location.protocol === "https:") {
+      els.httpsBanner.classList.add("show");
+      log("检测到当前为 HTTPS 页面，浏览器可能会拦截局域网 http:// 控制请求");
+    }
+
+    const savedIp = localStorage.getItem("rescue_esp_ip") || "";
+    const savedStream = localStorage.getItem("rescue_stream_url") || "";
+    const savedBg = localStorage.getItem("rescue_custom_bg");
+    if (savedBg) document.body.style.backgroundImage = `url('${savedBg}')`;
+    if (savedStream) els.streamUrl.value = savedStream;
+    if (savedIp) {
+      els.espIp.value = savedIp;
+      espBase = formatBase(savedIp);
+      apiGet("/status", true);
+    }
+    setInterval(() => { if (espBase) apiGet("/status", true); }, 2000);
+  });
+</script>
+</body>
+</html>
